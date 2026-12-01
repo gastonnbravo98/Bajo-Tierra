@@ -394,6 +394,28 @@
       font: 600 22px sans-serif; text-align: center;
     }
 
+    /* Barra de vida del Jefe */
+    #boss-bar {
+      display: none; position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 6; width: min(380px, 46vw); padding: 7px 12px; pointer-events: none;
+      background: linear-gradient(180deg, rgba(58, 16, 16, 0.94) 0%, rgba(28, 10, 10, 0.94) 100%);
+      border: 2px solid #d90429; border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      font-family: sans-serif; color: var(--text);
+    }
+    #boss-bar .boss-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #ffd6d6;
+    }
+    #boss-bar .boss-track {
+      position: relative; height: 12px; background: #140707;
+      border: 1px solid #7a1c1c; border-radius: 4px; overflow: hidden;
+    }
+    #boss-bar .boss-fill {
+      height: 100%; background: linear-gradient(90deg, #b80c09, #ff5400);
+      transition: width 0.08s linear;
+    }
+
     /* ---------- Tienda compacta en 2 columnas ---------- */
     #shop {
       display: none; position: fixed; right: 12px; bottom: 12px; z-index: 7;
@@ -531,6 +553,13 @@
   <div id="debug"></div>
   <div id="shop"></div>
   <div id="banner"></div>
+  <div id="boss-bar">
+    <div class="boss-head">
+      <span id="boss-name">Guardián del Núcleo</span>
+      <span id="boss-hp-text"></span>
+    </div>
+    <div class="boss-track"><div id="boss-fill" class="boss-fill"></div></div>
+  </div>
 
   <div id="death-modal">
     <div class="pause-box">

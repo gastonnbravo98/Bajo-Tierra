@@ -563,6 +563,14 @@ export function drawEnemies(gfx, enemies, camX, camY, screenW, screenH, time = 0
     const cy = e.y + e.h / 2;
     const phase = time * 14 + e.id * 1.7;
 
+    if (e.chargePrep > 0) {
+      gfx.circle(cx, cy, Math.max(e.w, e.h) * 0.85).stroke({ width: 1.5, color: 0xff3b3b, alpha: 0.85 });
+    }
+    if (e.stunTimer > 0) {
+      const sx = cx + Math.cos(time * 10) * 6;
+      gfx.circle(sx, e.y - 6, 2).fill(0xffe066);
+    }
+
     if (e.kind === 'bat') {
       const flap = Math.sin(phase) * (e.h * 0.45);
       const bob = Math.cos(phase * 0.5) * 1.5;
@@ -589,6 +597,37 @@ export function drawEnemies(gfx, enemies, camX, camY, screenW, screenH, time = 0
       gfx.circle(cx, cy, e.w * 0.4 * pulse).fill({ color, alpha: 0.9 });
       gfx.circle(cx, cy, e.w * 0.2).fill(0xfff3b0);
       gfx.circle(orbX, orbY, 2).fill(0xffe066);
+    } else if (e.kind === 'zombie' || e.kind === 'bomber') {
+      const walk = Math.sin(phase * 0.9) * 2.5;
+      const isBomber = e.kind === 'bomber';
+      const skin = e.hitFlash > 0 ? 0xffffff : color;
+      const clothes = isBomber ? 0x5c2323 : 0x2b4c7e;
+      // Piernas animadas
+      gfx.rect(cx - 4 + walk * 0.4, e.y + e.h - 6, 3, 6).fill(0x2b2118);
+      gfx.rect(cx + 1 - walk * 0.4, e.y + e.h - 6, 3, 6).fill(0x2b2118);
+      // Overol raído y cabeza
+      gfx.roundRect(e.x + 2, e.y + e.h * 0.36, e.w - 4, e.h * 0.42, 2).fill(clothes);
+      gfx.roundRect(e.x + 2, e.y + 3, e.w - 4, e.h * 0.34, 2).fill(skin);
+      // Casco de minero oxidado
+      gfx.roundRect(e.x + 1, e.y, e.w - 2, 5, 2).fill(isBomber ? 0xd90429 : 0xd4a338);
+      // Ojos brillantes y brazos extendidos
+      const eyeX = e.dir > 0 ? cx + 2 : cx - 4;
+      gfx.rect(eyeX, e.y + 7, 2.5, 2).fill(0xff3b3b);
+      const armX = e.dir > 0 ? e.x + e.w - 2 : e.x - 4;
+      gfx.rect(armX, e.y + e.h * 0.42, 6, 3).fill(skin);
+      if (isBomber) {
+        // Cartucho de dinamita parpadeante en la mano
+        gfx.rect(armX + (e.dir > 0 ? 3 : -1), e.y + e.h * 0.3, 3, 6).fill(0xff2b2b);
+        if (Math.sin(time * 18 + e.id) > 0) {
+          gfx.circle(armX + (e.dir > 0 ? 4.5 : 0.5), e.y + e.h * 0.27, 2).fill(0xffe066);
+        }
+      }
+    } else if (e.kind === 'slime') {
+      const squish = Math.sin(time * 9 + e.id) * 1.6;
+      gfx.roundRect(e.x - squish * 0.5, e.y + squish, e.w + squish, e.h - squish, 6)
+        .fill({ color, alpha: 0.78 });
+      gfx.circle(cx, cy + 1, e.w * 0.2).fill(0xb967ff);
+      gfx.rect(e.dir > 0 ? cx + 2 : cx - 4, cy - 2, 2, 2).fill(0xffffff);
     } else {
       // Escarabajo de roca con patas animadas
       const step = Math.sin(phase * 1.1) * 2.2;
@@ -600,6 +639,10 @@ export function drawEnemies(gfx, enemies, camX, camY, screenW, screenH, time = 0
       }
       gfx.roundRect(e.x, e.y, e.w, e.h - 1, 4).fill(color);
       gfx.roundRect(e.x + 2, e.y + 1, e.w - 4, e.h * 0.4, 2).fill({ color: 0xffffff, alpha: 0.2 });
+      if (e.armored) {
+        const shieldX = e.dir > 0 ? e.x + e.w - 3 : e.x;
+        gfx.rect(shieldX, e.y + 1, 3, e.h - 2).fill(0xcfd8dc);
+      }
       gfx.rect(e.dir > 0 ? e.x + e.w - 4 : e.x + 2, e.y + 3, 2.5, 2.5).fill(0xffe066);
     }
 
@@ -635,5 +678,79 @@ export function drawDigProgress(gfx, progressMap) {
     // Barra de progreso compacta
     gfx.rect(x + 1, y + CELL - 3, CELL - 2, 2).fill(0x1a100a);
     gfx.rect(x + 1, y + CELL - 3, (CELL - 2) * ratio, 2).fill(0xffcf5a);
+  }
+}
+
+/**
+ * Dibuja los nidos subterráneos de criaturas.
+ */
+export function drawNests(gfx, nests, camX, camY, screenW, screenH, time = 0) {
+  gfx.clear();
+  for (const n of nests) {
+    if (n.x < camX - 32 || n.x > camX + screenW + 32 || n.y < camY - 32 || n.y > camY + screenH + 32) continue;
+    const pulse = 1 + Math.sin(time * 4 + n.id) * 0.08;
+    const color = n.hitFlash > 0 ? 0xffffff : 0x7b2cbf;
+    gfx.circle(n.x, n.y, 10 * pulse).fill(color);
+    gfx.circle(n.x, n.y, 5 * pulse).fill(0xf72585);
+    if (n.hp < n.maxHp) {
+      gfx.rect(n.x - 10, n.y - 15, 20, 3).fill(0x1a100a);
+      gfx.rect(n.x - 10, n.y - 15, 20 * Math.max(0, n.hp / n.maxHp), 3).fill(0xff5252);
+    }
+  }
+}
+
+/**
+ * Dibuja proyectiles de enemigos y del jefe.
+ */
+export function drawProjectiles(gfx, projectiles, camX, camY, screenW, screenH) {
+  gfx.clear();
+  for (const p of projectiles) {
+    if (p.x < camX - 24 || p.x > camX + screenW + 24 || p.y < camY - 24 || p.y > camY + screenH + 24) continue;
+    gfx.circle(p.x, p.y, p.r * 1.45).fill({ color: p.color, alpha: 0.35 });
+    gfx.circle(p.x, p.y, p.r).fill(p.color);
+    gfx.circle(p.x, p.y, p.r * 0.45).fill(0xfff3b0);
+  }
+}
+
+/**
+ * Dibuja al jefe "Guardián del Núcleo", su aura de fase y líneas de telegrafiado.
+ */
+export function drawBoss(gfx, boss, camX, camY, screenW, screenH, time = 0) {
+  gfx.clear();
+  if (!boss || boss.defeated) return;
+  if (boss.x + boss.w < camX - 120 || boss.x > camX + screenW + 120 || boss.y + boss.h < camY - 120 || boss.y > camY + screenH + 120) return;
+
+  const bx = boss.x + boss.w / 2;
+  const by = boss.y + boss.h / 2;
+
+  // Línea de aviso durante embestida telegrafiada
+  if (boss.state === 'telegraph_dash') {
+    gfx.moveTo(bx, by).lineTo(bx + boss.aimX * 220, by + boss.aimY * 220)
+      .stroke({ width: 3, color: 0xff3b3b, alpha: 0.55 + Math.sin(time * 24) * 0.3 });
+  }
+
+  const pulse = 1 + Math.sin(time * (boss.phase === 2 ? 12 : 6)) * 0.06;
+  const bodyColor = boss.hitFlash > 0
+    ? 0xffffff
+    : (boss.state === 'stunned' ? 0x6c757d : (boss.phase === 2 ? 0xd90429 : 0x9b2226));
+
+  if (boss.phase === 2 || boss.state === 'telegraph_dash') {
+    gfx.circle(bx, by, boss.w * 0.68 * pulse).fill({ color: 0xff5400, alpha: 0.24 });
+  }
+
+  // Cuerpo blindado + mandíbulas
+  gfx.roundRect(boss.x, boss.y, boss.w, boss.h, 8).fill(bodyColor);
+  gfx.roundRect(boss.x + 4, boss.y + 4, boss.w - 8, boss.h - 8, 6).stroke({ width: 2.5, color: 0xffcf5a, alpha: 0.75 });
+  // Ojos brillantes
+  gfx.circle(bx - 10, by - 5, 4).fill(0xffe066);
+  gfx.circle(bx + 10, by - 5, 4).fill(0xffe066);
+  gfx.circle(bx - 10, by - 5, 2).fill(0xff0000);
+  gfx.circle(bx + 10, by - 5, 2).fill(0xff0000);
+
+  if (boss.state === 'stunned') {
+    for (let i = 0; i < 3; i++) {
+      const ang = time * 6 + i * ((Math.PI * 2) / 3);
+      gfx.circle(bx + Math.cos(ang) * 16, boss.y - 8 + Math.sin(ang) * 4, 3).fill(0xffe066);
+    }
   }
 }

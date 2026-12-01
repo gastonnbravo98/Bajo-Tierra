@@ -8,7 +8,7 @@ import { generateWorld, generateBiomes, createInfiniteWorld } from './worldgen.j
 import {
   createPlayerSprite, updatePlayerSprite, createShop, createOutpost, createBackground,
   createBomb, createGoalLine, createFloatingTexts, createEffects, createFogOfWar,
-  drawChests, drawEnemies, drawDigProgress,
+  drawChests, drawEnemies, drawDigProgress, drawNests, drawProjectiles, drawBoss,
 } from './render.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { updateCamera } from './camera.js';
@@ -30,9 +30,10 @@ import { createPauseMenu } from './pause.js';
 import { findNearestBase, applyDeathPenalty } from './recovery.js';
 import { generateStructures, generateChunkStructures, openChest } from './structures.js';
 import {
-  spawnEnemiesForWorld, spawnEnemyInChunk, alertEnemies, updateEnemies,
-  damageEnemiesInRadius, damageEnemiesOnRay,
+  spawnEnemiesForWorld, spawnNestsForWorld, spawnEnemyInChunk, alertEnemies,
+  updateEnemies, updateNests, updateProjectiles, damageEnemiesInRadius, damageEnemiesOnRay,
 } from './enemies.js';
+import { createBoss, carveBossArena, updateBoss, damageBoss } from './boss.js';
 import { createQuestManager } from './quests.js';
 
 /**
@@ -41,6 +42,7 @@ import { createQuestManager } from './quests.js';
 export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOnInit = false, onRestart, onExit }) {
   const {
     hudEl, debugEl, shopEl, bannerEl,
+    bossBarEl, bossNameEl, bossHpTextEl, bossFillEl,
     deathModalEl, deathInfoEl, btnRespawn, btnDeathRestart, btnDeathExit,
     pauseEls,
   } = dom;
@@ -100,14 +102,28 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
 
   const chests = IS_INFINITE ? [] : generateStructures(world, seed, startRow);
   const enemies = IS_INFINITE ? [] : spawnEnemiesForWorld(world, seed, startRow);
+  const nests = IS_INFINITE ? [] : spawnNestsForWorld(world, seed, startRow);
+  const projectiles = [];
+  const bossRow = IS_INFINITE ? startRow + 150 : Math.max(startRow + 25, goalRow - 8);
+  carveBossArena(world, spawnCol, bossRow);
+  const boss = createBoss(spawnCol, bossRow, sizeKey);
   const visitedChunks = new Set();
-  if (!IS_INFINITE && chests.length > 0) chunks.markAllDirty();
+  if (!IS_INFINITE && (chests.length > 0 || enemies.length > 0 || nests.length > 0)) chunks.markAllDirty();
 
   const chestGfx = new PIXI.Graphics();
   worldLayer.addChild(chestGfx);
 
+  const nestGfx = new PIXI.Graphics();
+  worldLayer.addChild(nestGfx);
+
   const enemyGfx = new PIXI.Graphics();
   worldLayer.addChild(enemyGfx);
+
+  const bossGfx = new PIXI.Graphics();
+  worldLayer.addChild(bossGfx);
+
+  const projGfx = new PIXI.Graphics();
+  worldLayer.addChild(projGfx);
 
   const playerSprite = createPlayerSprite(player);
   worldLayer.addChild(playerSprite);
@@ -378,10 +394,42 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
       quests.record('enemies', 1);
       const ex = e.x + e.w / 2;
       const ey = e.y + e.h / 2;
+      if (e.fuelDrop > 0) player.fuel = Math.min(player.fuelMax, player.fuel + e.fuelDrop);
+      if (e.oreDrop && cargoTotal() < bagMax(stats)) {
+        cargo[e.oreDrop] = (cargo[e.oreDrop] || 0) + 1;
+      }
       particles.spawn(ex, ey, e.color, 18, 1.8);
       floatingTexts.spawn(ex, ey - 10, `+$${e.reward} (${e.name})`, 0x7ae582);
       sound.coin();
     }
+  }
+
+  function rewardDestroyedNests(destroyed) {
+    for (const n of destroyed) {
+      stats.money += n.reward;
+      if (n.oreDrop && cargoTotal() < bagMax(stats)) {
+        cargo[n.oreDrop] = (cargo[n.oreDrop] || 0) + 2;
+      }
+      particles.spawn(n.x, n.y, 0xf72585, 24, 2.0);
+      floatingTexts.spawn(n.x, n.y - 12, `¡Nido destruido! +$${n.reward}`, 0xffcf5a);
+      sound.explosion();
+    }
+  }
+
+  function handleBossDefeat() {
+    stats.money += boss.rewardMoney;
+    stats.dynamite += boss.rewardDynamite;
+    for (const [ore, qty] of Object.entries(boss.rewardOres)) {
+      stats.stash[ore] = (stats.stash[ore] || 0) + qty;
+    }
+    const bx = boss.x + boss.w / 2;
+    const by = boss.y + boss.h / 2;
+    effects.spawnExplosion(bx, by, 72);
+    particles.spawn(bx, by, 0xffcf5a, 45, 2.5);
+    sound.goal();
+    bossBarEl.style.display = 'none';
+    showBanner(`¡Derrotaste al ${boss.name}! +$${boss.rewardMoney} y gemas al almacén`, 7);
+    debug.log(`Jefe derrotado: +$${boss.rewardMoney}`);
   }
 
   const breakParticles = (power) => (x, y, type) => {
@@ -478,7 +526,17 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
       const x = (b.cx + 0.5) * CELL;
       const y = (b.cy + 0.5) * CELL;
       applyDig(shapeCells('circle', b.cx, b.cy, DYNAMITE.radius), DYNAMITE.power, 'bomb', b.cx, b.cy);
-      rewardKilledEnemies(damageEnemiesInRadius(enemies, x, y, DYNAMITE.radius * CELL, 65));
+      const areaRes = damageEnemiesInRadius(enemies, x, y, DYNAMITE.radius * CELL, 65, {
+        knockFromX: x,
+        isExplosion: true,
+        nests,
+        projectiles,
+      });
+      rewardKilledEnemies(areaRes.killed);
+      rewardDestroyedNests(areaRes.destroyedNests);
+      if (boss.awake && !boss.defeated && Math.hypot(boss.x + boss.w / 2 - x, boss.y + boss.h / 2 - y) <= (DYNAMITE.radius + 1.5) * CELL) {
+        if (damageBoss(boss, 85, true)) handleBossDefeat();
+      }
       quests.record('dynamite', 1);
       sound.explosion();
       effects.spawnExplosion(x, y, DYNAMITE.radius * CELL);
@@ -523,7 +581,19 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
     shake = Math.max(shake, 2.5);
 
     const rayDist = Math.hypot(ex - ox, ey - oy) + CELL;
-    rewardKilledEnemies(damageEnemiesOnRay(enemies, ox, oy, dx, dy, rayDist, 32 + stats.levels.laser * 14));
+    const laserDmg = 32 + stats.levels.laser * 14;
+    const rayRes = damageEnemiesOnRay(enemies, ox, oy, dx, dy, rayDist, laserDmg, nests);
+    rewardKilledEnemies(rayRes.killed);
+    rewardDestroyedNests(rayRes.destroyedNests);
+    if (boss.awake && !boss.defeated) {
+      const bx = boss.x + boss.w / 2;
+      const by = boss.y + boss.h / 2;
+      const proj = (bx - ox) * dx + (by - oy) * dy;
+      const perp = Math.abs((bx - ox) * dy - (by - oy) * dx);
+      if (proj >= 0 && proj <= rayDist && perp <= boss.w * 0.65) {
+        if (damageBoss(boss, laserDmg)) handleBossDefeat();
+      }
+    }
     alertEnemies(enemies, ox, oy, 12 * CELL, 4);
     afterDig(res, 'Láser', res.hitCells, performance.now() - t, lx, ly, true);
   }
@@ -740,10 +810,19 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
           const chChest = generateChunkStructures(cx, cy, seed, world, startRow);
           if (chChest) {
             chests.push(chChest);
-            chunks.markDirty(chunkIndexOf(chChest.col, chChest.row));
+            for (const [ox, oy] of [[-3, -3], [3, 1]]) {
+              chunks.markDirty(chunkIndexOf(chChest.col + ox, chChest.row + oy));
+            }
           }
           const chEnemy = spawnEnemyInChunk(cx, cy, seed, world, startRow);
-          if (chEnemy) enemies.push(chEnemy);
+          if (chEnemy) {
+            enemies.push(chEnemy);
+            const ec = Math.floor(chEnemy.x / CELL);
+            const er = Math.floor(chEnemy.y / CELL);
+            for (const [ox, oy] of [[-3, -2], [3, 2]]) {
+              chunks.markDirty(chunkIndexOf(ec + ox, er + oy));
+            }
+          }
         }
       }
     }
@@ -820,14 +899,19 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
     digTimer -= dt;
     if (input.mouseDown && usable && digTimer <= 0) {
       applyDig(cells, power, 'dig', tcx, tcy);
-      const hitEnemies = damageEnemiesInRadius(
-        enemies,
-        (tcx + 0.5) * CELL,
-        (tcy + 0.5) * CELL,
-        (radius + 0.7) * CELL,
-        14 + power * 4,
-      );
-      rewardKilledEnemies(hitEnemies);
+      const hitX = (tcx + 0.5) * CELL;
+      const hitY = (tcy + 0.5) * CELL;
+      const pickDmg = 14 + power * 4;
+      const areaRes = damageEnemiesInRadius(enemies, hitX, hitY, (radius + 0.8) * CELL, pickDmg, {
+        knockFromX: pcx,
+        nests,
+        projectiles,
+      });
+      rewardKilledEnemies(areaRes.killed);
+      rewardDestroyedNests(areaRes.destroyedNests);
+      if (boss.awake && !boss.defeated && Math.hypot(boss.x + boss.w / 2 - hitX, boss.y + boss.h / 2 - hitY) <= (radius + 1.8) * CELL) {
+        if (damageBoss(boss, pickDmg)) handleBossDefeat();
+      }
       digTimer = DIG_DELAY;
     }
     if (input.consumeRight()) {
@@ -873,12 +957,13 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
       panel.close();
     }
 
-    // Fauna subterránea
+    // Fauna subterránea, nidos, proyectiles y Jefe
+    updateNests(nests, enemies, player, dt);
     const enemyContacts = updateEnemies(enemies, world, player, dt, {
       flashLevel: stats.levels.flashlight || 0,
       isHard: IS_HARD,
       nearBase: Boolean(nearBase),
-    });
+    }, projectiles);
     for (const contact of enemyContacts) {
       if (IS_HARD) {
         damagePlayer(contact.dmg, contact.enemy.name);
@@ -890,8 +975,63 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
       }
     }
 
+    const bossRes = updateBoss(boss, world, player, dt, {
+      enemies,
+      projectiles,
+      digAreaFn: (bCells, pwr) => digCells(world, delta, chunks, bCells, pwr),
+    });
+    for (const ev of bossRes.events) {
+      if (ev.type === 'wake') {
+        showBanner(`⚠️ ¡Despertó el ${boss.name}!`, 4);
+        sound.explosion();
+      } else if (ev.type === 'phase2') {
+        showBanner(`🔥 ¡${boss.name} entró en Fase 2!`, 4);
+        sound.explosion();
+      } else if (ev.type === 'stunned') {
+        shake = Math.max(shake, 8);
+        sound.blocked();
+        floatingTexts.spawn(boss.x + boss.w / 2, boss.y - 10, '¡Aturdido! (Daño x1.5)', 0xffe066);
+      } else if (ev.type === 'quake') {
+        shake = Math.max(shake, 6);
+        sound.explosion();
+      }
+    }
+    if (bossRes.hitPlayer) {
+      if (IS_HARD) {
+        damagePlayer(boss.dmg, boss.name);
+        if (dead) return;
+      } else {
+        player.vx = (pcx >= boss.x + boss.w / 2 ? 1 : -1) * 12 * CELL;
+        player.vy = -10 * CELL;
+        sound.blocked();
+      }
+    }
+
+    const projHits = updateProjectiles(projectiles, world, player, dt);
+    for (const ph of projHits) {
+      if (IS_HARD) {
+        damagePlayer(ph.dmg, 'proyectil');
+        if (dead) return;
+      } else {
+        player.vy = -6 * CELL;
+        sound.blocked();
+      }
+    }
+
+    if (boss.awake && !boss.defeated) {
+      bossBarEl.style.display = 'block';
+      bossNameEl.textContent = `${boss.name}${boss.phase === 2 ? ' (Fase 2)' : ''}${boss.state === 'stunned' ? ' · ATURDIDO' : ''}`;
+      bossHpTextEl.textContent = `${boss.hp} / ${boss.maxHp}`;
+      bossFillEl.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100).toFixed(1)}%`;
+    } else {
+      bossBarEl.style.display = 'none';
+    }
+
     drawChests(chestGfx, chests, camX, camY, viewW, viewH);
+    drawNests(nestGfx, nests, camX, camY, viewW, viewH, playTime);
     drawEnemies(enemyGfx, enemies, camX, camY, viewW, viewH, playTime);
+    drawBoss(bossGfx, boss, camX, camY, viewW, viewH, playTime);
+    drawProjectiles(projGfx, projectiles, camX, camY, viewW, viewH);
 
     const depth = Math.max(0, Math.floor((player.y + player.h - startY) / CELL));
     quests.record('depth', depth);
@@ -902,7 +1042,7 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
       ? (IS_INFINITE ? world.biomeAt(pbx, pby) : biomes[pby * COLS + pbx])
       : 0;
 
-    sound.setDeepMode(depth >= 85 || biomeIdx === VOLCANICO);
+    sound.setDeepMode(depth >= 85 || (depth >= 25 && biomeIdx === VOLCANICO));
 
     scanTimer -= dt;
     if (scanTimer <= 0) {
@@ -955,7 +1095,7 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
         damagePlayer(Math.max(4, Math.round(14 * suitFactor)), 'gas tóxico');
       }
 
-      const isHotZone = biomeIdx === VOLCANICO || depth > 130;
+      const isHotZone = (depth >= 25 && biomeIdx === VOLCANICO) || depth > 130;
       if (isHotZone && !nearBase && suitFactor > 0) {
         const heatDrain = (depth > 180 ? 2.4 : 1.3) * suitFactor;
         if (player.fuel > 0) {
@@ -1100,6 +1240,7 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
       pauseMenu.hide();
       deathModalEl.style.display = 'none';
       hud.hide();
+      bossBarEl.style.display = 'none';
       debugEl.style.display = 'none';
       bannerEl.style.display = 'none';
     },

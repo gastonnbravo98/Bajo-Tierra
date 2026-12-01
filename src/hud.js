@@ -59,7 +59,7 @@ export function createHud(hudEl) {
     const hpCur = Math.ceil(player.hp);
 
     const biome = inBounds ? BIOME_NAMES[biomeIdx] : '-';
-    const isHot = IS_HARD && (biomeIdx === VOLCANICO || depth > 130);
+    const isHot = IS_HARD && ((depth >= 25 && biomeIdx === VOLCANICO) || depth > 130);
 
     const depthPct = IS_INFINITE ? 0 : Math.max(0, Math.min(100, (depth / goal) * 100));
     const depthLabel = IS_INFINITE

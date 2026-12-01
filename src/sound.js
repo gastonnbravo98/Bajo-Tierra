@@ -191,6 +191,7 @@ export const sound = {
 
   startMusic() {
     musicPlaying = true;
+    deepMode = false;
     if (musicTimer) return;
     musicStep = 0;
     restartMusicTimer();

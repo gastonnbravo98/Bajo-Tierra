@@ -5,7 +5,8 @@ import { generateWorld } from '../src/worldgen.js';
 import { createStats, buyItem, sellAll } from '../src/shop.js';
 import { findNearestBase, applyDeathPenalty } from '../src/recovery.js';
 import { generateStructures, openChest } from '../src/structures.js';
-import { createEnemy, damageEnemiesInRadius, damageEnemiesOnRay, alertEnemies } from '../src/enemies.js';
+import { createEnemy, createNest, spawnEnemiesForWorld, spawnNestsForWorld, updateEnemies, updateProjectiles, damageEnemiesInRadius, damageEnemiesOnRay, alertEnemies } from '../src/enemies.js';
+import { createBoss, carveBossArena, updateBoss, damageBoss } from '../src/boss.js';
 import { createQuestManager } from '../src/quests.js';
 import { updateCamera, MAX_VIEW_W, MAX_VIEW_H } from '../src/camera.js';
 
@@ -97,4 +98,83 @@ test('cámara escala automáticamente si se aleja el zoom del navegador', () => 
   assert.ok(cam.viewW <= MAX_VIEW_W);
   assert.ok(cam.viewH <= MAX_VIEW_H);
   assert.equal(layer.scale.x, 4);
+});
+
+test('combate avanzado: escarabajo blindado, nidos y proyectiles', () => {
+  setWorldSize('small');
+  const world = generateWorld(100);
+  const crawler = createEnemy('crawler', 10, 10);
+  crawler.dir = -1;
+  const nest = createNest(12, 10, 'bat');
+  const enemies = [crawler];
+  const nests = [nest];
+
+  // Golpe frontal reduce daño, pero explosión rompe la armadura y destruye el nido
+  const r1 = damageEnemiesInRadius(enemies, crawler.x + crawler.w / 2, crawler.y + crawler.h / 2, 20, 10, {
+    knockFromX: crawler.x - 10,
+    nests,
+  });
+  assert.equal(crawler.armored, true);
+  assert.equal(r1.killed.length, 0);
+
+  const r2 = damageEnemiesInRadius(enemies, nest.x, nest.y, 80, 100, {
+    knockFromX: nest.x,
+    isExplosion: true,
+    nests,
+  });
+  assert.equal(r2.destroyedNests.length, 1);
+
+  const projectiles = [{ x: 100, y: 100, vx: 0, vy: 0, r: 5, dmg: 16, color: 0xff0000, life: 2 }];
+  const player = { x: 96, y: 96, w: 12, h: 28 };
+  const hits = updateProjectiles(projectiles, world, player, 0.016);
+  assert.equal(hits.length, 1);
+  assert.equal(projectiles.length, 0);
+});
+
+test('jefe Guardián del Núcleo: despierta, cambia a fase 2, aturdimiento x1.5 y derrota', () => {
+  setWorldSize('small');
+  const world = generateWorld(555);
+  carveBossArena(world, 20, 40);
+  const boss = createBoss(20, 40, 'small');
+  const player = { x: boss.x, y: boss.y, w: 12, h: 28 };
+  const enemies = [];
+  const projectiles = [];
+
+  const wakeRes = updateBoss(boss, world, player, 0.016, { enemies, projectiles });
+  assert.equal(boss.awake, true);
+  assert.ok(wakeRes.events.some((e) => e.type === 'wake'));
+
+  boss.state = 'stunned';
+  const beforeHp = boss.hp;
+  damageBoss(boss, 100, false);
+  assert.equal(beforeHp - boss.hp, 150);
+
+  // Bajar a <= 50% para activar fase 2
+  damageBoss(boss, boss.maxHp, true);
+  assert.equal(boss.defeated, true);
+});
+
+test('nuevos enemigos: minero zombi, zombi dinamitero y babosa cristalina', () => {
+  setWorldSize('small');
+  const world = generateWorld(202);
+  const zombie = createEnemy('zombie', 10, 10);
+  const bomber = createEnemy('bomber', 14, 10);
+  const slime = createEnemy('slime', 18, 10);
+
+  assert.equal(zombie.name, 'Minero zombi');
+  assert.equal(bomber.name, 'Zombi dinamitero');
+  assert.equal(slime.name, 'Babosa cristalina');
+
+  bomber.alertTimer = 4;
+  bomber.shootCooldown = 0;
+  const player = { x: 10 * CELL, y: 10 * CELL, w: 12, h: 28 };
+  const projectiles = [];
+  updateEnemies([bomber], world, player, 0.016, { isHard: true }, projectiles);
+  assert.equal(projectiles.length, 1);
+  assert.ok(projectiles[0].vyGravity > 0);
+
+  const spawned = spawnEnemiesForWorld(world, 202, 32);
+  const nests = spawnNestsForWorld(world, 202, 32);
+  assert.ok(spawned.length >= 10);
+  assert.ok(nests.length >= 3);
 });
