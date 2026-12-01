@@ -377,6 +377,61 @@ export function startGame({
     touchControlsEl.setAttribute('aria-hidden', String(!isMobile));
     if (!isMobile) return;
 
+    const preventMenu = (e) => e.preventDefault();
+    touchControlsEl.addEventListener('contextmenu', preventMenu);
+    touchCleanups.push(() => touchControlsEl.removeEventListener('contextmenu', preventMenu));
+
+    // Cruceta izquierda con deslizamiento continuo entre ◀ y ▶
+    const movePad = document.getElementById('touch-move-pad');
+    const btnLeft = document.getElementById('t-left');
+    const btnRight = document.getElementById('t-right');
+    if (movePad && btnLeft && btnRight) {
+      let movePointer = null;
+      const updateMoveDir = (clientX) => {
+        const rect = movePad.getBoundingClientRect();
+        const midX = rect.left + rect.width / 2;
+        const goLeft = clientX < midX;
+        input.setTouch('left', goLeft);
+        input.setTouch('right', !goLeft);
+        btnLeft.classList.toggle('pressed', goLeft);
+        btnRight.classList.toggle('pressed', !goLeft);
+      };
+      const clearMove = () => {
+        movePointer = null;
+        input.setTouch('left', false);
+        input.setTouch('right', false);
+        btnLeft.classList.remove('pressed');
+        btnRight.classList.remove('pressed');
+      };
+      const onMoveDown = (e) => {
+        e.preventDefault();
+        movePointer = e.pointerId;
+        movePad.setPointerCapture?.(e.pointerId);
+        updateMoveDir(e.clientX);
+      };
+      const onMoveSlide = (e) => {
+        if (e.pointerId !== movePointer) return;
+        e.preventDefault();
+        updateMoveDir(e.clientX);
+      };
+      const onMoveUp = (e) => {
+        if (e.pointerId !== movePointer) return;
+        e.preventDefault();
+        clearMove();
+      };
+      movePad.addEventListener('pointerdown', onMoveDown);
+      movePad.addEventListener('pointermove', onMoveSlide);
+      movePad.addEventListener('pointerup', onMoveUp);
+      movePad.addEventListener('pointercancel', onMoveUp);
+      touchCleanups.push(() => {
+        clearMove();
+        movePad.removeEventListener('pointerdown', onMoveDown);
+        movePad.removeEventListener('pointermove', onMoveSlide);
+        movePad.removeEventListener('pointerup', onMoveUp);
+        movePad.removeEventListener('pointercancel', onMoveUp);
+      });
+    }
+
     const bindHold = (id, control) => {
       const btn = document.getElementById(id);
       if (!btn) return;
@@ -422,8 +477,6 @@ export function startGame({
       });
     };
 
-    bindHold('t-left', 'left');
-    bindHold('t-right', 'right');
     bindHold('t-jump', 'jump');
 
     bindTap('t-bomb', () => {

@@ -165,14 +165,19 @@
       pointer-events: none; font-family: sans-serif;
     }
     #touch-controls.active { display: block; }
+    #touch-controls, #touch-controls * {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
 
     .touch-pad-left {
-      position: fixed; left: 16px; bottom: 18px;
-      display: flex; align-items: flex-end; gap: 10px;
+      position: fixed; left: 18px; bottom: 20px;
+      display: flex; align-items: center; gap: 12px;
       pointer-events: auto;
     }
     .touch-pad-right {
-      position: fixed; right: 16px; bottom: 18px;
+      position: fixed; right: 18px; bottom: 20px;
       display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
       pointer-events: auto;
     }
@@ -184,13 +189,17 @@
       display: flex; gap: 8px; pointer-events: auto;
     }
     .t-btn {
-      width: 58px; height: 58px; border-radius: 50%;
+      width: 56px; height: 56px; border-radius: 50%;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      background: rgba(34, 21, 14, 0.68); color: var(--text);
+      background: rgba(34, 21, 14, 0.72); color: var(--text);
       border: 2px solid rgba(255, 207, 90, 0.45);
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
       font-size: 20px; font-weight: 800; line-height: 1;
       touch-action: none;
+    }
+    .t-btn * { pointer-events: none; }
+    .t-btn.move {
+      width: 68px; height: 68px; font-size: 24px;
     }
     .t-btn small {
       font-size: 9px; font-weight: 700; letter-spacing: 0.4px;
@@ -202,20 +211,21 @@
       transform: scale(0.94);
     }
     .t-btn.jetpack {
-      width: 72px; height: 72px;
-      background: rgba(224, 122, 22, 0.42);
-      border-color: rgba(255, 207, 90, 0.75);
+      width: 80px; height: 80px; font-size: 24px;
+      background: rgba(224, 122, 22, 0.48);
+      border-color: rgba(255, 207, 90, 0.8);
     }
     .t-btn.jetpack.pressed {
-      background: rgba(255, 159, 28, 0.72);
+      background: rgba(255, 159, 28, 0.78);
     }
     .t-btn.bomb {
-      background: rgba(184, 41, 41, 0.45);
-      border-color: rgba(255, 107, 107, 0.7);
+      width: 60px; height: 60px;
+      background: rgba(184, 41, 41, 0.48);
+      border-color: rgba(255, 107, 107, 0.75);
     }
     .t-btn.laser {
-      background: rgba(43, 108, 176, 0.45);
-      border-color: rgba(79, 227, 255, 0.7);
+      background: rgba(43, 108, 176, 0.48);
+      border-color: rgba(79, 227, 255, 0.75);
     }
     .t-btn.mini {
       width: 44px; height: 44px; border-radius: 12px; font-size: 16px;
@@ -603,20 +613,20 @@
       <button id="t-pause" class="t-btn mini" type="button" title="Pausa">⏸️</button>
     </div>
 
-    <div class="touch-pad-left">
-      <button id="t-left" class="t-btn" type="button">◀</button>
-      <button id="t-right" class="t-btn" type="button">▶</button>
-      <button id="t-jump" class="t-btn jetpack" type="button">🚀<small>Volar</small></button>
+    <div id="touch-move-pad" class="touch-pad-left">
+      <button id="t-left" class="t-btn move" type="button">◀</button>
+      <button id="t-right" class="t-btn move" type="button">▶</button>
     </div>
 
     <div class="touch-pad-right">
       <div class="touch-row">
         <button id="t-shape" class="t-btn" type="button">⛏️<small>Forma</small></button>
         <button id="t-laser" class="t-btn laser" type="button">⚡<small>Láser</small></button>
+        <button id="t-action" class="t-btn" type="button">🛒<small>Usar</small></button>
       </div>
       <div class="touch-row">
-        <button id="t-action" class="t-btn" type="button">🛒<small>Usar</small></button>
         <button id="t-bomb" class="t-btn bomb" type="button">💣<small>Bomba</small></button>
+        <button id="t-jump" class="t-btn jetpack" type="button">🚀<small>Volar</small></button>
       </div>
     </div>
   </div>

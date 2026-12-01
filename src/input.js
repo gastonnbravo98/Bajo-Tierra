@@ -45,7 +45,9 @@ function releasePointer(e) {
 
 window.addEventListener('pointerup', releasePointer);
 window.addEventListener('pointercancel', releasePointer);
-window.addEventListener('contextmenu', (e) => { if (onCanvas(e)) e.preventDefault(); });
+window.addEventListener('contextmenu', (e) => {
+  if (onCanvas(e) || e.target.closest?.('#touch-controls')) e.preventDefault();
+});
 
 window.addEventListener('blur', () => {
   keys.clear();
