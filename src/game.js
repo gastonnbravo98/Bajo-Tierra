@@ -377,9 +377,20 @@ export function startGame({
     touchControlsEl.setAttribute('aria-hidden', String(!isMobile));
     if (!isMobile) return;
 
-    const preventMenu = (e) => e.preventDefault();
-    touchControlsEl.addEventListener('contextmenu', preventMenu);
-    touchCleanups.push(() => touchControlsEl.removeEventListener('contextmenu', preventMenu));
+    const blockNativeTouch = (e) => {
+      e.preventDefault();
+      window.getSelection?.()?.removeAllRanges?.();
+    };
+    touchControlsEl.addEventListener('touchstart', blockNativeTouch, { passive: false });
+    touchControlsEl.addEventListener('touchmove', blockNativeTouch, { passive: false });
+    touchControlsEl.addEventListener('contextmenu', blockNativeTouch);
+    window.addEventListener('selectstart', blockNativeTouch);
+    touchCleanups.push(() => {
+      touchControlsEl.removeEventListener('touchstart', blockNativeTouch);
+      touchControlsEl.removeEventListener('touchmove', blockNativeTouch);
+      touchControlsEl.removeEventListener('contextmenu', blockNativeTouch);
+      window.removeEventListener('selectstart', blockNativeTouch);
+    });
 
     // Cruceta izquierda con deslizamiento continuo entre ◀ y ▶
     const movePad = document.getElementById('touch-move-pad');

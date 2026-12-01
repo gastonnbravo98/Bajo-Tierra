@@ -233,7 +233,7 @@
 
     /* Aviso de orientación vertical en móviles */
     #rotate-hint {
-      display: none; position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%);
+      display: none; position: fixed; bottom: 104px; left: 50%; transform: translateX(-50%);
       z-index: 6; padding: 6px 12px; border-radius: 99px; pointer-events: none;
       background: rgba(20, 12, 8, 0.85); border: 1px solid var(--gold);
       color: var(--gold); font: 600 11px sans-serif; white-space: nowrap;
@@ -523,8 +523,10 @@
       #hud .hud-section-title, #hud .hud-quests, #hud .hud-pills { display: none; }
       #minimap { top: 8px; right: 8px; width: 130px; }
       .touch-top-bar { top: 8px; }
-      .t-btn { width: 52px; height: 52px; font-size: 18px; }
-      .t-btn.jetpack { width: 64px; height: 64px; }
+      .t-btn { width: 50px; height: 50px; font-size: 17px; }
+      .t-btn.move { width: 60px; height: 60px; font-size: 21px; }
+      .t-btn.jetpack { width: 70px; height: 70px; font-size: 21px; }
+      .t-btn.bomb { width: 54px; height: 54px; }
       .t-btn.mini { width: 38px; height: 38px; font-size: 14px; }
     }
   </style>
@@ -607,26 +609,26 @@
   <!-- Controles táctiles (solo visibles cuando se inicia en modo Móvil) -->
   <div id="touch-controls" aria-hidden="true">
     <div class="touch-top-bar">
-      <button id="t-map" class="t-btn mini" type="button" title="Minimapa">🗺️</button>
-      <button id="t-outpost" class="t-btn mini" type="button" title="Instalar Puesto Avanzado">⛺</button>
-      <button id="t-teleport" class="t-btn mini" type="button" title="Viajar entre bases">🌀</button>
-      <button id="t-pause" class="t-btn mini" type="button" title="Pausa">⏸️</button>
+      <div id="t-map" class="t-btn mini" role="button" title="Minimapa">🗺️</div>
+      <div id="t-outpost" class="t-btn mini" role="button" title="Instalar Puesto Avanzado">⛺</div>
+      <div id="t-teleport" class="t-btn mini" role="button" title="Viajar entre bases">🌀</div>
+      <div id="t-pause" class="t-btn mini" role="button" title="Pausa">⏸️</div>
     </div>
 
     <div id="touch-move-pad" class="touch-pad-left">
-      <button id="t-left" class="t-btn move" type="button">◀</button>
-      <button id="t-right" class="t-btn move" type="button">▶</button>
+      <div id="t-left" class="t-btn move" role="button">◀</div>
+      <div id="t-right" class="t-btn move" role="button">▶</div>
     </div>
 
     <div class="touch-pad-right">
       <div class="touch-row">
-        <button id="t-shape" class="t-btn" type="button">⛏️<small>Forma</small></button>
-        <button id="t-laser" class="t-btn laser" type="button">⚡<small>Láser</small></button>
-        <button id="t-action" class="t-btn" type="button">🛒<small>Usar</small></button>
+        <div id="t-shape" class="t-btn" role="button">⛏️<small>Forma</small></div>
+        <div id="t-laser" class="t-btn laser" role="button">⚡<small>Láser</small></div>
+        <div id="t-action" class="t-btn" role="button">🛒<small>Usar</small></div>
       </div>
       <div class="touch-row">
-        <button id="t-bomb" class="t-btn bomb" type="button">💣<small>Bomba</small></button>
-        <button id="t-jump" class="t-btn jetpack" type="button">🚀<small>Volar</small></button>
+        <div id="t-bomb" class="t-btn bomb" role="button">💣<small>Bomba</small></div>
+        <div id="t-jump" class="t-btn jetpack" role="button">🚀<small>Volar</small></div>
       </div>
     </div>
   </div>
