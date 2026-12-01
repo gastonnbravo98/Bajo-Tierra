@@ -203,7 +203,7 @@ export const DIG_DELAY = 0.08;
 export const FORTUNE_PER_LEVEL = 0.15;
 
 export const DYNAMITE = { price: 40, pack: 3, radius: 6, fuse: 1.8, start: 2, power: 3 };
-export const OUTPOST = { price: 500, start: 1 };
+export const OUTPOST = { price: 500, start: 0 };
 
 export const LASER = { fuel: 15, cooldown: 0.5, range: 40, pierce: [12, 20, 30] };
 
