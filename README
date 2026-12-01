@@ -1,5 +1,7 @@
 # Bajo Tierra
 
+https://gastonnbravo98.github.io/Bajo-Tierra/
+
 Bajo Tierra es un juego de excavación y supervivencia en un mundo generado proceduralmente por seed, donde el terreno no es un fondo estático sino un sistema dinámico que se destruye, derrumba y reconfigura a medida que avanzás. La idea central del proyecto combina la generación orgánica de mundos con la destrucción en tiempo real del entorno, creando partidas siempre distintas.
 
 ## Concepto
@@ -65,4 +67,6 @@ El objetivo es llegar cada vez más profundo, conseguir recursos valiosos, vende
 ## Estado del proyecto
 
 Proyecto en desarrollo, orientado a una experiencia de juego de excavación con fuerte énfasis en la destrucción del entorno y la rejugabilidad procedural.
+
+
 
