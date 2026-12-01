@@ -39,12 +39,14 @@ import { createQuestManager } from './quests.js';
 /**
  * Inicia una sesión completa de juego y devuelve su controlador.
  */
-export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOnInit = false, onRestart, onExit }) {
+export function startGame({
+  app, dom, seed, sizeKey, diffKey = 'normal', isMobile = false, debugOnInit = false, onRestart, onExit,
+}) {
   const {
     hudEl, debugEl, shopEl, bannerEl,
     bossBarEl, bossNameEl, bossHpTextEl, bossFillEl,
     deathModalEl, deathInfoEl, btnRespawn, btnDeathRestart, btnDeathExit,
-    pauseEls,
+    touchControlsEl, pauseEls,
   } = dom;
 
   let debugOn = debugOnInit;
@@ -52,7 +54,6 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
   setDifficulty(diffKey);
   const GOAL = goalDepth();
   const debug = createDebug(debugEl, debugOn);
-  const hud = createHud(hudEl);
 
   const delta = new Map();
   const tGen = performance.now();
@@ -241,6 +242,7 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
 
     if (player.hp <= 0) {
       dead = true;
+      input.clearTouch();
       sound.stopJetpack();
       sound.explosion();
       const nearest = findNearestBase(bases, tx, ty) || bases[0];
@@ -251,7 +253,7 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
         `Si reaparecés en ${nearest.name}, conservás el 50% de tu mochila.`;
       btnRespawn.textContent = `Reaparecer en ${nearest.name}`;
       btnRespawn.onclick = () => respawnAtNearestBase(reason);
-      btnDeathRestart.onclick = () => onRestart(seed, sizeKey, diffKey);
+      btnDeathRestart.onclick = () => onRestart(seed, sizeKey, diffKey, isMobile);
       btnDeathExit.onclick = () => onExit();
       deathModalEl.style.display = 'flex';
     }
@@ -308,7 +310,7 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
 
   function teleportNextBase() {
     if (bases.length < 2) {
-      say('Instalá un Puesto Avanzado (tecla G) para poder teletransportarte', 2.5);
+      say('Instalá un Puesto Avanzado para poder teletransportarte', 2.5);
       return;
     }
     activeBaseIndex = (activeBaseIndex + 1) % bases.length;
@@ -333,6 +335,15 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
     floatingTexts.spawn(target.x, target.y - 26, text, 0xffe066);
   }, teleportNextBase, quests);
 
+  function triggerContextAction() {
+    if (panel.isOpen) panel.close();
+    else if (nearChest) tryOpenChest();
+    else if (nearBase) panel.open();
+    else say('Acercate a una tienda, Puesto Avanzado o cofre', 1.8);
+  }
+
+  const hud = createHud(hudEl, { isMobile, onPromptTap: triggerContextAction });
+
   const getPauseState = () => ({ seed, sizeKey, playTime, debugOn, simView, bigMap });
   const pauseMenu = createPauseMenu(pauseEls, sound, {
     getState: getPauseState,
@@ -347,15 +358,96 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
       bigMap = minimap.toggleSize();
       debug.log(`Minimapa ${bigMap ? 'grande' : 'normal'}`);
     },
-    onRestart: () => onRestart(seed, sizeKey, diffKey),
+    onRestart: () => onRestart(seed, sizeKey, diffKey, isMobile),
     onExit: () => onExit(),
   });
 
   function setPaused(value) {
     if (dead) return;
     paused = value;
+    if (paused) input.clearTouch();
     pauseMenu.setOpen(paused, getPauseState());
   }
+
+  // ---------- Configuración de controles táctiles (solo si isMobile === true) ----------
+  const touchCleanups = [];
+  function setupTouchControls() {
+    if (!touchControlsEl) return;
+    touchControlsEl.classList.toggle('active', isMobile);
+    touchControlsEl.setAttribute('aria-hidden', String(!isMobile));
+    if (!isMobile) return;
+
+    const bindHold = (id, control) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      const onDown = (e) => {
+        e.preventDefault();
+        btn.setPointerCapture?.(e.pointerId);
+        btn.classList.add('pressed');
+        input.setTouch(control, true);
+      };
+      const onUp = (e) => {
+        e.preventDefault();
+        btn.classList.remove('pressed');
+        input.setTouch(control, false);
+      };
+      btn.addEventListener('pointerdown', onDown);
+      btn.addEventListener('pointerup', onUp);
+      btn.addEventListener('pointercancel', onUp);
+      touchCleanups.push(() => {
+        btn.classList.remove('pressed');
+        btn.removeEventListener('pointerdown', onDown);
+        btn.removeEventListener('pointerup', onUp);
+        btn.removeEventListener('pointercancel', onUp);
+      });
+    };
+
+    const bindTap = (id, fn) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      const onDown = (e) => {
+        e.preventDefault();
+        btn.classList.add('pressed');
+        fn();
+      };
+      const onUp = () => btn.classList.remove('pressed');
+      btn.addEventListener('pointerdown', onDown);
+      btn.addEventListener('pointerup', onUp);
+      btn.addEventListener('pointercancel', onUp);
+      touchCleanups.push(() => {
+        btn.classList.remove('pressed');
+        btn.removeEventListener('pointerdown', onDown);
+        btn.removeEventListener('pointerup', onUp);
+        btn.removeEventListener('pointercancel', onUp);
+      });
+    };
+
+    bindHold('t-left', 'left');
+    bindHold('t-right', 'right');
+    bindHold('t-jump', 'jump');
+
+    bindTap('t-bomb', () => {
+      if (paused || dead) return;
+      const col = Math.floor((player.x + player.w / 2) / CELL);
+      const row = Math.floor((player.y + player.h / 2) / CELL);
+      plantBomb(col, row);
+    });
+    bindTap('t-laser', () => { if (!paused && !dead) fireLaser(); });
+    bindTap('t-shape', () => {
+      if (paused || dead) return;
+      if (availableShapes(stats).length === 1) say('Comprá "Formas del pico" en la tienda', 2);
+      else say(`Forma: ${SHAPE_NAMES[cycleShape(stats)]}`, 1.5);
+    });
+    bindTap('t-action', () => { if (!paused && !dead) triggerContextAction(); });
+    bindTap('t-outpost', () => { if (!paused && !dead) deployOutpost(); });
+    bindTap('t-teleport', () => { if (!paused && !dead) teleportNextBase(); });
+    bindTap('t-map', () => { if (!paused && !dead) bigMap = minimap.toggleSize(); });
+    bindTap('t-pause', () => {
+      if (panel.isOpen) panel.close();
+      else setPaused(!paused);
+    });
+  }
+  setupTouchControls();
 
   // ---------- Cavar, explotar, combatir y disparar ----------
   function collect(broken) {
@@ -563,9 +655,13 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
     let dx = input.mouseX / camScale + camX - ox;
     let dy = input.mouseY / camScale + camY - oy;
     const d = Math.hypot(dx, dy);
-    if (d < 1) return;
-    dx /= d;
-    dy /= d;
+    if (d < 1) {
+      dx = playerSprite.anim.rig.scale.x >= 0 ? 1 : -1;
+      dy = 0;
+    } else {
+      dx /= d;
+      dy /= d;
+    }
 
     player.fuel -= LASER.fuel;
     laserCooldown = LASER.cooldown;
@@ -720,10 +816,7 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
     } else if (e.code === 'KeyT') {
       teleportNextBase();
     } else if (e.code === 'KeyE') {
-      if (panel.isOpen) panel.close();
-      else if (nearChest) tryOpenChest();
-      else if (nearBase) panel.open();
-      else say('Acercate a una tienda, Puesto Avanzado o cofre', 1.8);
+      triggerContextAction();
     } else if (e.code === 'Digit0') {
       panel.sellAll();
     } else if (/^Digit[1-9]$/.test(e.code)) {
@@ -746,7 +839,7 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
     for (const m of delta.values()) deltaCells += m.size;
     const ss = sim.stats;
     return [
-      `Seed: ${seed}   ${SIZES[sizeKey].name} · ${IS_HARD ? 'Modo Difícil' : 'Modo Fácil'}`,
+      `Seed: ${seed}   ${SIZES[sizeKey].name} · ${IS_HARD ? 'Modo Difícil' : 'Modo Fácil'} · ${isMobile ? 'Móvil' : 'PC'}`,
       `Jugador: celda (${pcx}, ${pcy})  HP: ${Math.ceil(player.hp)}/${player.maxHp}  fuel: ${player.fuel.toFixed(0)}/${player.fuelMax}`,
       `  chunk: ${chunkIndexOf(pcx, pcy)}   bases: ${bases.length}   enemigos: ${enemies.length}   cofres: ${chests.length}`,
       `Mouse: celda (${tcx}, ${tcy})  ${NAMES[mouseType]}  dureza ${HARDNESS[mouseType] ?? 0}  bioma ${mouseBiome}  ${inReach ? 'al alcance' : 'lejos'}`,
@@ -800,7 +893,7 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
       const chunkPx = CHUNK * CELL;
       const cx0 = Math.floor(camX / chunkPx);
       const cx1 = Math.floor((camX + viewW) / chunkPx);
-      const cy0 = Math.max(0, Math.floor(camY / chunkPx));
+      const cy0 = Math.max(0, Math.floor((camY / chunkPx)));
       const cy1 = Math.floor((camY + viewH) / chunkPx);
       for (let cy = cy0; cy <= cy1; cy++) {
         for (let cx = cx0; cx <= cx1; cx++) {
@@ -853,33 +946,35 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
 
     // Preview con feedback de dureza (rojo si falta poder de pico, dorado si hay mineral)
     preview.clear();
-    const okCells = [];
-    const oreCells = [];
-    const blockedCells = [];
-    for (const [x, y] of cells) {
-      if (!world.inBounds(x, y)) continue;
-      const type = world.get(x, y);
-      if (type === AIR || type === LAVA || type === GAS) continue;
-      const hard = HARDNESS[type] ?? 0;
-      if (hard > power) blockedCells.push([x, y]);
-      else if (type in ORE_VALUE) oreCells.push([x, y]);
-      else okCells.push([x, y]);
-    }
-    if (okCells.length) {
-      for (const [x, y] of okCells) preview.rect(x * CELL, y * CELL, CELL, CELL);
-      preview.fill({ color: 0xffffff, alpha: usable ? 0.28 : 0.1 });
-    }
-    if (oreCells.length) {
-      for (const [x, y] of oreCells) preview.rect(x * CELL, y * CELL, CELL, CELL);
-      preview.fill({ color: 0xffe066, alpha: usable ? 0.34 : 0.14 });
-    }
-    if (blockedCells.length) {
-      for (const [x, y] of blockedCells) preview.rect(x * CELL, y * CELL, CELL, CELL);
-      preview.fill({ color: 0xff4d4d, alpha: usable ? 0.36 : 0.16 });
+    if (!isMobile || input.mouseDown) {
+      const okCells = [];
+      const oreCells = [];
+      const blockedCells = [];
+      for (const [x, y] of cells) {
+        if (!world.inBounds(x, y)) continue;
+        const type = world.get(x, y);
+        if (type === AIR || type === LAVA || type === GAS) continue;
+        const hard = HARDNESS[type] ?? 0;
+        if (hard > power) blockedCells.push([x, y]);
+        else if (type in ORE_VALUE) oreCells.push([x, y]);
+        else okCells.push([x, y]);
+      }
+      if (okCells.length) {
+        for (const [x, y] of okCells) preview.rect(x * CELL, y * CELL, CELL, CELL);
+        preview.fill({ color: 0xffffff, alpha: usable ? 0.28 : 0.1 });
+      }
+      if (oreCells.length) {
+        for (const [x, y] of oreCells) preview.rect(x * CELL, y * CELL, CELL, CELL);
+        preview.fill({ color: 0xffe066, alpha: usable ? 0.34 : 0.14 });
+      }
+      if (blockedCells.length) {
+        for (const [x, y] of blockedCells) preview.rect(x * CELL, y * CELL, CELL, CELL);
+        preview.fill({ color: 0xff4d4d, alpha: usable ? 0.36 : 0.16 });
+      }
     }
 
     let digHint = '';
-    if (usable && world.inBounds(tcx, tcy)) {
+    if ((!isMobile || input.mouseDown) && usable && world.inBounds(tcx, tcy)) {
       const hoverType = world.get(tcx, tcy);
       const hoverHard = HARDNESS[hoverType] ?? 0;
       if (hoverType !== AIR && hoverType !== LAVA && hoverType !== GAS && hoverHard > power) {
@@ -1229,6 +1324,12 @@ export function startGame({ app, dom, seed, sizeKey, diffKey = 'normal', debugOn
       setPaused(!paused);
     },
     stop() {
+      input.clearTouch();
+      for (const fn of touchCleanups) fn();
+      if (touchControlsEl) {
+        touchControlsEl.classList.remove('active');
+        touchControlsEl.setAttribute('aria-hidden', 'true');
+      }
       sound.stopJetpack();
       sound.stopMusic();
       app.ticker.remove(tick);

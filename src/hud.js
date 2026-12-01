@@ -17,8 +17,17 @@ function dirArrow(dx, dy) {
 /**
  * Crea el controlador del HUD gráfico para actualizar la interfaz solo cuando cambia el contenido.
  */
-export function createHud(hudEl) {
+export function createHud(hudEl, { isMobile = false, onPromptTap = null } = {}) {
   let lastHtml = '';
+
+  const handleTap = (e) => {
+    if (!onPromptTap) return;
+    if (e.target.closest('.hud-prompt')) {
+      e.preventDefault();
+      onPromptTap();
+    }
+  };
+  hudEl.addEventListener('pointerdown', handleTap);
 
   function show() {
     hudEl.style.display = 'block';
@@ -26,6 +35,7 @@ export function createHud(hudEl) {
 
   function hide() {
     hudEl.style.display = 'none';
+    hudEl.removeEventListener('pointerdown', handleTap);
     lastHtml = '';
   }
 
@@ -96,6 +106,13 @@ export function createHud(hudEl) {
       laserPierce(stats) > 0 ? `<span class="hud-pill">⚡ Láser (F)</span>` : '',
     ].filter(Boolean).join('');
 
+    const basePrompt = isMobile
+      ? `🛒 Tocá acá para abrir ${nearBase?.name}`
+      : `🛒 Apretá <b>E</b> para abrir ${nearBase?.name}`;
+    const chestPrompt = isMobile
+      ? `🗝️ Tocá acá para abrir Cofre (${nearChest?.tier})`
+      : `🗝️ Apretá <b>E</b> para abrir Cofre (${nearChest?.tier})`;
+
     const html = [
       `<div class="hud-top">` +
         `<span class="hud-seed">#${seed} · ${SIZES[sizeKey].name}</span>` +
@@ -127,8 +144,8 @@ export function createHud(hudEl) {
       `<div class="hud-pills">${pills}</div>`,
       compassHtml,
       questLines ? `<div class="hud-section-title">Contratos</div><div class="hud-quests">${questLines}</div>` : '',
-      nearBase ? `<div class="hud-prompt">🛒 Apretá <b>E</b> para abrir ${nearBase.name}</div>` : '',
-      nearChest ? `<div class="hud-prompt chest">🗝️ Apretá <b>E</b> para abrir Cofre (${nearChest.tier})</div>` : '',
+      nearBase ? `<div class="hud-prompt">${basePrompt}</div>` : '',
+      nearChest ? `<div class="hud-prompt chest">${chestPrompt}</div>` : '',
       digHint ? `<div class="hud-warn">${digHint}</div>` : '',
       nearGasDist <= 5 ? `<div class="hud-warn">⚠️ Sensor: Gas cercano (${Math.ceil(nearGasDist)}m)</div>` : '',
       nearLavaDist <= 5 ? `<div class="hud-warn">🔥 Sensor: Lava cercana (${Math.ceil(nearLavaDist)}m)</div>` : '',

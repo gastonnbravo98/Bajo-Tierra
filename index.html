@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Bajo Tierra</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛏️</text></svg>">
   <style>
@@ -12,20 +13,23 @@
       --muted: #b89c7a;
       --gold: #ffcf5a;
     }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
-    canvas { display: block; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden; background: #111;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    canvas { display: block; touch-action: none; }
 
     /* ---------- Menú principal ---------- */
     #menu {
       position: fixed; inset: 0; z-index: 10;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 20px; font-family: sans-serif; color: var(--text);
+      padding: 16px; font-family: sans-serif; color: var(--text);
       background:
         radial-gradient(circle at 50% 18%, rgba(79, 227, 255, 0.14), transparent 45%),
         radial-gradient(circle at 20% 82%, rgba(255, 159, 28, 0.16), transparent 45%),
         linear-gradient(180deg, #132238 0%, #1d2d44 26%, #3d2616 26.5%, #2b1a12 52%, #1e1316 78%, #120b10 100%);
-      overflow: hidden;
+      overflow-y: auto; touch-action: pan-y;
     }
 
     /* Siluetas de estratos subterráneos y vetas brillantes */
@@ -64,10 +68,10 @@
 
     /* Cabecera del título */
     .menu-header {
-      position: relative; z-index: 1; text-align: center; margin-bottom: 18px;
+      position: relative; z-index: 1; text-align: center; margin-bottom: 14px;
     }
     #menu h1 {
-      margin: 0; font-size: clamp(44px, 7vw, 68px); font-weight: 900;
+      margin: 0; font-size: clamp(36px, 7vw, 68px); font-weight: 900;
       letter-spacing: 3px; text-transform: uppercase;
       background: linear-gradient(180deg, #fff3b0 0%, #ffcf5a 48%, #d97724 100%);
       background-clip: text;
@@ -76,34 +80,39 @@
       filter: drop-shadow(0 5px 0 #241309) drop-shadow(0 10px 20px rgba(0, 0, 0, 0.75));
     }
     .menu-subtitle {
-      margin: 6px 0 0; font-size: 15px; color: var(--text); opacity: 0.9;
+      margin: 6px 0 0; font-size: 14px; color: var(--text); opacity: 0.9;
       text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
     }
 
     /* Tarjeta principal */
     .menu-card {
       position: relative; z-index: 1;
-      display: flex; flex-direction: column; gap: 12px;
-      width: min(420px, 92vw); padding: 22px;
+      display: flex; flex-direction: column; gap: 10px;
+      width: min(440px, 92vw); padding: 18px 20px;
       background: var(--panel); border: 2px solid var(--panel-border); border-radius: 10px;
       box-shadow: 0 18px 45px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 207, 90, 0.18);
+    }
+
+    .menu-row-2 {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
     }
 
     .field-group {
       display: flex; flex-direction: column; gap: 5px;
     }
     .field-group label {
-      font-size: 12px; font-weight: 700; letter-spacing: 0.5px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
       color: var(--muted); text-transform: uppercase;
     }
     .seed-row {
       display: flex; gap: 6px;
     }
     #menu input, #menu select {
-      width: 100%; padding: 11px 12px; font-size: 15px;
+      width: 100%; padding: 10px 11px; font-size: 14px;
       background: #1b100a; color: var(--text);
       border: 1px solid var(--panel-border); border-radius: 6px;
       outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+      user-select: text; -webkit-user-select: text;
     }
     #menu input:focus, #menu select:focus {
       border-color: var(--gold);
@@ -119,7 +128,7 @@
     #random-seed-btn:active { transform: scale(0.95); }
 
     #play-btn {
-      width: 100%; margin-top: 4px; padding: 14px; font-size: 20px; font-weight: 800;
+      width: 100%; margin-top: 2px; padding: 13px; font-size: 19px; font-weight: 800;
       letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
       background: linear-gradient(180deg, #38b95e 0%, #268743 100%);
       color: #fff; border: 1px solid #52d679; border-radius: 6px;
@@ -130,16 +139,16 @@
     #play-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #175429; }
 
     #last-seed {
-      margin: 0; min-height: 18px; font-size: 12px; text-align: center;
+      margin: 0; min-height: 16px; font-size: 12px; text-align: center;
       color: var(--gold); cursor: pointer;
     }
     #last-seed:hover { text-decoration: underline; }
 
-    /* Grilla de controles con teclas visuales */
+    /* Grilla de controles con teclas visuales (solo PC) */
     .controls-box {
       position: relative; z-index: 1;
       display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px;
-      max-width: 720px; margin-top: 16px; padding: 10px 16px;
+      max-width: 720px; margin-top: 14px; padding: 10px 16px;
       background: rgba(20, 12, 8, 0.75); border: 1px solid rgba(122, 78, 45, 0.6);
       border-radius: 8px; font-size: 12px; color: var(--muted);
     }
@@ -150,21 +159,95 @@
       border-bottom-width: 2px; border-radius: 4px;
     }
 
+    /* ---------- Controles táctiles (solo modo Móvil) ---------- */
+    #touch-controls {
+      display: none; position: fixed; inset: 0; z-index: 6;
+      pointer-events: none; font-family: sans-serif;
+    }
+    #touch-controls.active { display: block; }
+
+    .touch-pad-left {
+      position: fixed; left: 16px; bottom: 18px;
+      display: flex; align-items: flex-end; gap: 10px;
+      pointer-events: auto;
+    }
+    .touch-pad-right {
+      position: fixed; right: 16px; bottom: 18px;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+      pointer-events: auto;
+    }
+    .touch-row {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .touch-top-bar {
+      position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 8px; pointer-events: auto;
+    }
+    .t-btn {
+      width: 58px; height: 58px; border-radius: 50%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: rgba(34, 21, 14, 0.68); color: var(--text);
+      border: 2px solid rgba(255, 207, 90, 0.45);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      font-size: 20px; font-weight: 800; line-height: 1;
+      touch-action: none;
+    }
+    .t-btn small {
+      font-size: 9px; font-weight: 700; letter-spacing: 0.4px;
+      color: var(--gold); margin-top: 2px; text-transform: uppercase;
+    }
+    .t-btn.pressed, .t-btn:active {
+      background: rgba(255, 207, 90, 0.35);
+      border-color: var(--gold);
+      transform: scale(0.94);
+    }
+    .t-btn.jetpack {
+      width: 72px; height: 72px;
+      background: rgba(224, 122, 22, 0.42);
+      border-color: rgba(255, 207, 90, 0.75);
+    }
+    .t-btn.jetpack.pressed {
+      background: rgba(255, 159, 28, 0.72);
+    }
+    .t-btn.bomb {
+      background: rgba(184, 41, 41, 0.45);
+      border-color: rgba(255, 107, 107, 0.7);
+    }
+    .t-btn.laser {
+      background: rgba(43, 108, 176, 0.45);
+      border-color: rgba(79, 227, 255, 0.7);
+    }
+    .t-btn.mini {
+      width: 44px; height: 44px; border-radius: 12px; font-size: 16px;
+    }
+
+    /* Aviso de orientación vertical en móviles */
+    #rotate-hint {
+      display: none; position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%);
+      z-index: 6; padding: 6px 12px; border-radius: 99px; pointer-events: none;
+      background: rgba(20, 12, 8, 0.85); border: 1px solid var(--gold);
+      color: var(--gold); font: 600 11px sans-serif; white-space: nowrap;
+    }
+    @media (orientation: portrait) {
+      #touch-controls.active ~ #rotate-hint { display: block; }
+    }
+
     /* ---------- Menú de pausa ---------- */
     #pause-menu {
       display: none; position: fixed; inset: 0; z-index: 9;
       flex-direction: column; align-items: center; justify-content: center;
-      background: rgba(12, 9, 7, 0.72); backdrop-filter: blur(2px);
+      padding: 12px; background: rgba(12, 9, 7, 0.72); backdrop-filter: blur(2px);
       font-family: sans-serif;
     }
     #pause-menu .pause-box {
-      display: flex; flex-direction: column; gap: 8px; width: 310px;
-      padding: 20px; background: var(--panel); color: var(--text);
+      display: flex; flex-direction: column; gap: 8px; width: min(320px, 92vw);
+      max-height: 92vh; overflow-y: auto; touch-action: pan-y;
+      padding: 18px; background: var(--panel); color: var(--text);
       border: 1px solid var(--panel-border); border-radius: 8px;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
     }
-    #pause-menu h2 { margin: 0; font-size: 26px; text-align: center; color: var(--gold); }
-    #pause-menu p { margin: 0 0 6px; font-size: 13px; text-align: center; color: var(--muted); }
+    #pause-menu h2 { margin: 0; font-size: 24px; text-align: center; color: var(--gold); }
+    #pause-menu p { margin: 0 0 4px; font-size: 12px; text-align: center; color: var(--muted); }
     #pause-menu button {
       width: 100%; padding: 9px 12px; font-size: 14px; cursor: pointer;
       background: #4a2f1c; color: var(--text);
@@ -294,12 +377,12 @@
     #hud .hud-quest.ready { color: #7ae582; font-weight: 600; }
     #hud .hud-q-prog { font-family: monospace; flex-shrink: 0; }
     #hud .hud-prompt {
-      margin-top: 5px; padding: 3px 6px; border-radius: 4px; text-align: center;
-      background: rgba(56, 185, 94, 0.2); border: 1px solid rgba(82, 214, 121, 0.5);
-      color: #9bf6b4; font-size: 11px;
+      margin-top: 5px; padding: 5px 6px; border-radius: 4px; text-align: center;
+      background: rgba(56, 185, 94, 0.26); border: 1px solid rgba(82, 214, 121, 0.65);
+      color: #9bf6b4; font-size: 11px; pointer-events: auto; cursor: pointer;
     }
     #hud .hud-prompt.chest {
-      background: rgba(255, 207, 90, 0.18); border-color: rgba(255, 207, 90, 0.55); color: var(--gold);
+      background: rgba(255, 207, 90, 0.22); border-color: rgba(255, 207, 90, 0.65); color: var(--gold);
     }
     #hud .hud-msg { color: var(--gold); font-weight: bold; margin-top: 4px; }
     #hud .hud-warn { color: #ff6b6b; font-weight: bold; margin-top: 4px; }
@@ -316,7 +399,7 @@
       font-family: sans-serif;
     }
     #death-modal .pause-box {
-      display: flex; flex-direction: column; gap: 10px; width: 340px;
+      display: flex; flex-direction: column; gap: 10px; width: min(340px, 92vw);
       padding: 22px; background: var(--panel); color: var(--text);
       border: 2px solid #a83838; border-radius: 8px;
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
@@ -338,41 +421,6 @@
     }
     #death-modal button.danger:hover { background: #7a2e2e; }
 
-    /* Indicadores visuales de vida y combustible */
-    #hud .fuel-row {
-      display: flex; align-items: center; gap: 6px; margin: 3px 0;
-    }
-    #hud .fuel-track {
-      position: relative; width: 72px; height: 11px;
-      background: #1a100a; border: 1px solid #5c3a21; border-radius: 3px; overflow: hidden;
-    }
-    #hud .fuel-fill {
-      height: 100%; background: linear-gradient(90deg, #e07a16, #ffcf5a);
-      transition: width 0.08s linear;
-    }
-    #hud .fuel-fill.low {
-      background: linear-gradient(90deg, #b82929, #ff6b35);
-    }
-    #hud .hp-fill {
-      height: 100%; background: linear-gradient(90deg, #b82929, #ff5252);
-      transition: width 0.08s linear;
-    }
-    #hud .hp-fill.low {
-      background: linear-gradient(90deg, #7a1212, #ff2b2b);
-    }
-    #hud .fuel-track.empty {
-      border-color: #ff5252;
-      animation: fuel-blink 0.65s infinite alternate;
-    }
-    #hud .fuel-val {
-      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-      font-size: 9px; font-weight: bold; color: #fff; text-shadow: 0 1px 2px #000;
-    }
-    @keyframes fuel-blink {
-      from { box-shadow: 0 0 0 rgba(255, 82, 82, 0); }
-      to { box-shadow: 0 0 8px rgba(255, 82, 82, 0.75); }
-    }
-
     #debug {
       bottom: 12px; left: 12px; font-size: 10px; line-height: 1.35;
       max-width: 60vw; overflow: hidden; white-space: pre;
@@ -391,7 +439,7 @@
       display: none; position: fixed; top: 18%; left: 50%; transform: translateX(-50%);
       z-index: 6; padding: 14px 26px; border-radius: 6px; pointer-events: none;
       background: var(--panel); border: 2px solid var(--gold); color: var(--gold);
-      font: 600 22px sans-serif; text-align: center;
+      font: 600 20px sans-serif; text-align: center; max-width: 90vw;
     }
 
     /* Barra de vida del Jefe */
@@ -418,14 +466,20 @@
 
     /* ---------- Tienda compacta en 2 columnas ---------- */
     #shop {
-      display: none; position: fixed; right: 12px; bottom: 12px; z-index: 7;
+      display: none; position: fixed; right: 12px; bottom: 12px; z-index: 8;
       width: min(560px, calc(100vw - 24px));
+      max-height: 88vh; overflow-y: auto; touch-action: pan-y;
       padding: 10px 12px; background: var(--panel); color: var(--text);
       border: 1px solid var(--panel-border); border-radius: 6px; font-family: sans-serif;
     }
     #shop .shop-header {
       display: flex; align-items: baseline; justify-content: space-between;
       margin-bottom: 4px;
+    }
+    #shop .shop-close-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: auto; padding: 3px 9px; font-size: 12px; font-weight: 700;
+      background: #5c2323; border-color: #8a3636; color: #ffd6d6;
     }
     #shop h2 { margin: 0; font-size: 18px; }
     #shop h3 { margin: 8px 0 4px; font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
@@ -441,17 +495,28 @@
     }
     #shop button {
       display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; width: 100%;
-      margin: 0; padding: 5px 8px; text-align: left; cursor: pointer;
+      margin: 0; padding: 6px 8px; text-align: left; cursor: pointer;
       background: #4a2f1c; color: var(--text); border: 1px solid var(--panel-border); border-radius: 4px;
       font: 13px sans-serif;
     }
-    #shop button.chip { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 4px 8px; font-size: 12px; }
-    #shop button.chip-all { display: block; flex: 1; padding: 5px 8px; font-size: 12px; text-align: center; }
+    #shop button.chip { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 5px 8px; font-size: 12px; }
+    #shop button.chip-all { display: block; flex: 1; padding: 6px 8px; font-size: 12px; text-align: center; }
     #shop button small { grid-column: 1 / -1; color: var(--muted); font-size: 11px; line-height: 1.2; }
     #shop button strong { color: var(--gold); font-size: 12px; }
     #shop button:hover:not(:disabled) { background: #6a4326; }
     #shop button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
     #shop button:disabled { opacity: 0.45; cursor: default; }
+
+    /* Ajustes compactos para pantallas de celular en horizontal */
+    @media (max-height: 520px) {
+      #hud { top: 8px; left: 8px; width: 215px; padding: 6px 8px; font-size: 10px; }
+      #hud .hud-section-title, #hud .hud-quests, #hud .hud-pills { display: none; }
+      #minimap { top: 8px; right: 8px; width: 130px; }
+      .touch-top-bar { top: 8px; }
+      .t-btn { width: 52px; height: 52px; font-size: 18px; }
+      .t-btn.jetpack { width: 64px; height: 64px; }
+      .t-btn.mini { width: 38px; height: 38px; font-size: 14px; }
+    }
   </style>
 </head>
 <body>
@@ -480,14 +545,24 @@
         </div>
       </div>
 
-      <div class="field-group">
-        <label for="size-select">Tamaño del mapa</label>
-        <select id="size-select" aria-label="Tamaño del mundo">
-          <option value="small">Pequeño (192 × 128)</option>
-          <option value="medium" selected>Mediano (320 × 224)</option>
-          <option value="large">Grande (480 × 320)</option>
-          <option value="infinite">Infinito (sin límites)</option>
-        </select>
+      <div class="menu-row-2">
+        <div class="field-group">
+          <label for="size-select">Tamaño</label>
+          <select id="size-select" aria-label="Tamaño del mundo">
+            <option value="small">Pequeño (192×128)</option>
+            <option value="medium" selected>Mediano (320×224)</option>
+            <option value="large">Grande (480×320)</option>
+            <option value="infinite">Infinito</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="controls-select">Controles</label>
+          <select id="controls-select" aria-label="Tipo de controles">
+            <option value="pc">PC</option>
+            <option value="mobile">Móvil</option>
+          </select>
+        </div>
       </div>
 
       <div class="field-group">
@@ -502,7 +577,7 @@
       <p id="last-seed" title="Click para volver a usar esta seed"></p>
     </div>
 
-    <div class="controls-box">
+    <div id="controls-box" class="controls-box">
       <span><kbd>A</kbd><kbd>D</kbd> Mover</span>
       <span><kbd>Espacio</kbd> Saltar / Jetpack</span>
       <span><kbd>Click Izq.</kbd> Cavar</span>
@@ -518,6 +593,34 @@
       <span><kbd>T</kbd> Viajar</span>
     </div>
   </div>
+
+  <!-- Controles táctiles (solo visibles cuando se inicia en modo Móvil) -->
+  <div id="touch-controls" aria-hidden="true">
+    <div class="touch-top-bar">
+      <button id="t-map" class="t-btn mini" type="button" title="Minimapa">🗺️</button>
+      <button id="t-outpost" class="t-btn mini" type="button" title="Instalar Puesto Avanzado">⛺</button>
+      <button id="t-teleport" class="t-btn mini" type="button" title="Viajar entre bases">🌀</button>
+      <button id="t-pause" class="t-btn mini" type="button" title="Pausa">⏸️</button>
+    </div>
+
+    <div class="touch-pad-left">
+      <button id="t-left" class="t-btn" type="button">◀</button>
+      <button id="t-right" class="t-btn" type="button">▶</button>
+      <button id="t-jump" class="t-btn jetpack" type="button">🚀<small>Volar</small></button>
+    </div>
+
+    <div class="touch-pad-right">
+      <div class="touch-row">
+        <button id="t-shape" class="t-btn" type="button">⛏️<small>Forma</small></button>
+        <button id="t-laser" class="t-btn laser" type="button">⚡<small>Láser</small></button>
+      </div>
+      <div class="touch-row">
+        <button id="t-action" class="t-btn" type="button">🛒<small>Usar</small></button>
+        <button id="t-bomb" class="t-btn bomb" type="button">💣<small>Bomba</small></button>
+      </div>
+    </div>
+  </div>
+  <div id="rotate-hint">🔄 Girá el celular en horizontal para jugar mejor</div>
 
   <div id="pause-menu">
     <div class="pause-box">

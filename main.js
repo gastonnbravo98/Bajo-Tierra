@@ -5,7 +5,9 @@ import { startGame } from './src/game.js';
 const menuEl = document.getElementById('menu');
 const seedInput = document.getElementById('seed-input');
 const sizeSelect = document.getElementById('size-select');
+const controlsSelect = document.getElementById('controls-select');
 const difficultySelect = document.getElementById('difficulty-select');
+const controlsBoxEl = document.getElementById('controls-box');
 const playBtn = document.getElementById('play-btn');
 const lastSeedEl = document.getElementById('last-seed');
 const randomSeedBtn = document.getElementById('random-seed-btn');
@@ -24,6 +26,7 @@ const dom = {
   btnRespawn: document.getElementById('btn-respawn'),
   btnDeathRestart: document.getElementById('btn-death-restart'),
   btnDeathExit: document.getElementById('btn-death-exit'),
+  touchControlsEl: document.getElementById('touch-controls'),
   pauseEls: {
     pauseEl: document.getElementById('pause-menu'),
     pauseInfoEl: document.getElementById('pause-info'),
@@ -47,13 +50,30 @@ let app;
 let currentGame = null;
 let lastPlayedSeed = null;
 
-function launchGame(seed, sizeKey, diffKey) {
+function detectMobile() {
+  const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches;
+  const mobileUA = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  return Boolean(coarsePointer || (mobileUA && navigator.maxTouchPoints > 0));
+}
+
+function resolveIsMobile() {
+  return controlsSelect?.value === 'mobile';
+}
+
+function syncMenuDevicePreview() {
+  if (controlsBoxEl) {
+    controlsBoxEl.style.display = resolveIsMobile() ? 'none' : 'flex';
+  }
+}
+
+function launchGame(seed, sizeKey, diffKey, isMobile) {
   currentGame = startGame({
     app,
     dom,
     seed,
     sizeKey,
     diffKey,
+    isMobile,
     onRestart: restartGame,
     onExit: backToMenu,
   });
@@ -64,18 +84,19 @@ function play() {
   const seed = seedFromText(seedInput.value);
   const sizeKey = sizeSelect.value || 'medium';
   const diffKey = difficultySelect?.value || 'normal';
+  const isMobile = resolveIsMobile();
   seedInput.blur();
   menuEl.style.display = 'none';
   sound.coin();
-  launchGame(seed, sizeKey, diffKey);
+  launchGame(seed, sizeKey, diffKey, isMobile);
 }
 
-function restartGame(seed, sizeKey, diffKey) {
+function restartGame(seed, sizeKey, diffKey, isMobile) {
   if (currentGame) {
     currentGame.stop();
     currentGame = null;
   }
-  launchGame(seed, sizeKey, diffKey);
+  launchGame(seed, sizeKey, diffKey, isMobile);
 }
 
 function backToMenu() {
@@ -84,9 +105,16 @@ function backToMenu() {
   currentGame.stop();
   currentGame = null;
   menuEl.style.display = 'flex';
+  syncMenuDevicePreview();
 }
 
 async function init() {
+  if (controlsSelect) {
+    controlsSelect.value = detectMobile() ? 'mobile' : 'pc';
+  }
+  syncMenuDevicePreview();
+  controlsSelect?.addEventListener('change', syncMenuDevicePreview);
+
   app = new PIXI.Application();
   await app.init({ resizeTo: window, background: '#78b9e8', antialias: false });
   document.getElementById('app').appendChild(app.canvas);
